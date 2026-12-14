@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My図書館 パソコン版</title>
+<style>
+  :root { --bg:#F6F2EA; --card:#fff; --ink:#22252B; --sub:#5C5F66; --line:#E6E0D4; --accent:#1F3A5F; --gold:#F2C14E; --red:#B3261E; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif; font-size:15px; }
+  button { font:inherit; cursor:pointer; }
+  input,textarea { font:inherit; }
+  .hidden { display:none !important; }
+
+  /* つなぐ画面 */
+  #link { min-height:100%; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .linkbox { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:36px 40px; max-width:760px; width:100%; display:flex; gap:40px; align-items:center; box-shadow:0 8px 30px rgba(0,0,0,.06); }
+  .linkbox h1 { margin:0 0 6px; font-size:26px; }
+  .linkbox ol { padding-left:1.3em; line-height:2; margin:14px 0; }
+  .qr { width:240px; height:240px; flex:none; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; background:#fff; }
+  .code { font-size:30px; font-weight:800; letter-spacing:.18em; color:var(--accent); }
+  .muted { color:var(--sub); font-size:13px; }
+  .demo { margin-top:14px; background:none; border:none; color:var(--accent); text-decoration:underline; padding:0; }
+
+  /* 本棚 */
+  #app { display:flex; height:100%; }
+  aside { width:240px; flex:none; background:#fff; border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  .brand { padding:18px 18px 10px; font-weight:800; font-size:18px; }
+  .brand small { display:block; font-weight:600; color:var(--sub); font-size:12px; }
+  .glist { flex:1; overflow:auto; padding:6px 10px; }
+  .gbtn { display:block; width:100%; text-align:left; border:none; background:none; border-radius:10px; padding:10px 12px; font-weight:700; color:var(--ink); }
+  .gbtn.on { background:#E8EDF3; color:var(--accent); }
+  .side-foot { padding:12px 16px; border-top:1px solid var(--line); font-size:12px; color:var(--sub); }
+  main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .top { display:flex; align-items:center; gap:12px; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--bg); }
+  .top h2 { margin:0; font-size:20px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tabs button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:7px 16px; font-weight:700; color:var(--sub); }
+  .tabs button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .search { border:1px solid var(--line); border-radius:999px; padding:8px 16px; width:260px; background:#fff; }
+  .scroll { flex:1; overflow:auto; padding:18px 22px 40px; }
+  .shelf h3 { font-size:14px; color:var(--sub); margin:18px 0 10px; }
+  .books { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; }
+  .book { background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; text-align:left; padding:0; display:flex; flex-direction:column; transition:transform .1s; }
+  .book:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.08); }
+  .book .cv { aspect-ratio:1/1.3; background:#EFE9DD; display:flex; align-items:center; justify-content:center; padding:12px; font-weight:800; color:var(--accent); text-align:center; font-size:14px; border-bottom:1px solid var(--line); }
+  .book .cv img { width:100%; height:100%; object-fit:cover; }
+  .book .meta { padding:8px 10px; }
+  .book .t { font-weight:700; font-size:14px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .book .s { font-size:12px; color:var(--sub); margin-top:2px; }
+  .hit { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; text-align:left; width:100%; }
+  .hit b { color:var(--accent); }
+  .hit mark { background:#FFE58A; }
+  .empty { color:var(--sub); text-align:center; margin-top:60px; line-height:2; }
+
+  /* 掲示板 */
+  .post { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; max-width:760px; }
+  .post.pin { border-color:var(--gold); border-width:2px; }
+  .post .h { font-size:12px; color:var(--sub); margin-bottom:6px; }
+  .post .b { white-space:pre-wrap; line-height:1.7; }
+  .post img { max-width:100%; border-radius:8px; margin-top:8px; }
+  .compose { display:flex; gap:10px; max-width:760px; margin-bottom:18px; }
+  .compose textarea { flex:1; border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:48px; resize:vertical; }
+  .btn { border:none; background:var(--accent); color:#fff; border-radius:10px; padding:10px 18px; font-weight:700; }
+  .btn.sub { background:#fff; color:var(--ink); border:1px solid var(--line); }
+
+  /* 本を読む */
+  #reader { position:fixed; inset:0; background:#2A2C31; display:flex; flex-direction:column; z-index:10; }
+  .rtop { display:flex; align-items:center; gap:10px; padding:10px 14px; color:#fff; background:#1E2024; }
+  .rtop .t { flex:1; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rtop button { background:#3A3D44; color:#fff; border:none; border-radius:8px; padding:7px 12px; }
+  .rtop input { border:none; border-radius:8px; padding:7px 10px; width:200px; }
+  .rbody { flex:1; display:flex; min-height:0; }
+  .thumbs { width:120px; flex:none; overflow:auto; background:#1E2024; padding:8px; }
+  .thumbs button { display:block; width:100%; border:2px solid transparent; background:none; padding:0; margin-bottom:8px; border-radius:4px; color:#aaa; font-size:11px; }
+  .thumbs button.on { border-color:var(--gold); }
+  .thumbs img { width:100%; display:block; background:#fff; }
+  .page { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:16px; position:relative; }
+  .page img { background:#fff; box-shadow:0 4px 24px rgba(0,0,0,.4); max-height:calc(100vh - 100px); max-width:100%; }
+  .page.zoom img { max-height:none; max-width:none; width:160%; }
+  .nav { position:absolute; top:50%; transform:translateY(-50%); width:52px; height:52px; border-radius:50%; border:none; background:rgba(255,255,255,.15); color:#fff; font-size:26px; }
+  .nav.l { left:14px; } .nav.r { right:14px; }
+  .rhits { width:240px; flex:none; overflow:auto; background:#1E2024; color:#ddd; padding:10px; font-size:13px; }
+  .rhits button { display:block; width:100%; text-align:left; background:#2E3036; color:#eee; border:none; border-radius:8px; padding:8px 10px; margin-bottom:6px; line-height:1.5; }
+  .rhits mark { background:var(--gold); color:#000; }
+
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#22252B; color:#fff; padding:10px 18px; border-radius:999px; z-index:20; }
+  .banner { background:#FFF4D6; color:#6b4e00; padding:8px 22px; font-size:13px; border-bottom:1px solid #F0DFA8; }
+</style>
+</head>
+<body>
+
+<!-- 1. パソコンをつなぐ画面 -->
+<section id="link" class="hidden">
+  <div class="linkbox">
+    <div class="qr" id="qr"><span class="muted">準備しています…</span></div>
+    <div style="flex:1">
+      <h1>My図書館 パソコン版</h1>
+      <div class="muted">グループの本棚を、パソコンの大きな画面で。</div>
+      <ol>
+        <li>スマホのカメラで、左のQRコードを読む</li>
+        <li>My図書館が開いたら「つなぐ」を押す</li>
+      </ol>
+      <div class="muted">QRが読めないときは、My図書館の「設定」→「パソコンをつなぐ」に、このコードを入れてください</div>
+      <div class="code" id="code">------</div>
+      <div class="muted" id="linkmsg">コードは10分使えます</div>
+      <button class="demo" id="demoBtn">見本の本棚で試してみる（つながなくても見られます）</button>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 本棚 -->
+<section id="app" class="hidden">
+  <aside>
+    <div class="brand">My図書館<small>パソコン版</small></div>
+    <div class="glist" id="groups"></div>
+    <div class="side-foot" id="who"></div>
+  </aside>
+  <main>
+    <div id="banner"></div>
+    <div class="top">
+      <h2 id="gname"></h2>
+      <input class="search" id="q" placeholder="本の中の文字で探す">
+      <div class="tabs"><button id="tShelf" class="on">本棚</button> <button id="tBoard">掲示板</button></div>
+    </div>
+    <div class="scroll" id="content"></div>
+  </main>
+</section>
+
+<!-- 3. 本を読む -->
+<section id="reader" class="hidden">
+  <div class="rtop">
+    <button id="rClose">← 本棚</button>
+    <div class="t" id="rTitle"></div>
+    <input id="rq" placeholder="この本の中を探す">
+    <button id="rZoom">拡大</button>
+    <button id="rFull">全画面</button>
+    <span id="rNo"></span>
+  </div>
+  <div class="rbody">
+    <div class="thumbs" id="thumbs"></div>
+    <div class="page" id="page">
+      <button class="nav l" id="prev">‹</button>
+      <img id="pimg" alt="">
+      <button class="nav r" id="next">›</button>
+    </div>
+    <div class="rhits hidden" id="rhits"></div>
+  </div>
+</section>
+
+<script type="module">
+// ===== 設定 =====
+const SUPABASE_URL = 'https://nkatgtnuwtcqxhuogqyl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_4KRaotoBvLfUhTlTeHcVxg_Ps5lrR5j'; // 公開用の鍵（アプリに入っているのと同じ）。Secret key は絶対に入れない
+const BUCKET = 'group-books';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2500); };
+
+// ===== 見本のデータ（つながなくても見た目を確かめられる） =====
+function demoPage(title, no, lines) {
+  const body = lines.map((l, i) => `<text x="60" y="${190 + i * 44}" font-size="24" fill="#333">${esc(l)}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1188"><rect width="100%" height="100%" fill="#fff"/><rect x="40" y="40" width="760" height="90" fill="#E8EDF3"/><text x="60" y="100" font-size="34" font-weight="bold" fill="#1F3A5F">${esc(title)}</text>${body}<text x="420" y="1150" font-size="20" fill="#999" text-anchor="middle">- ${no} -</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function demoBook(id, title, shelf, pages) {
+  return { id, title, shelf, page_count: pages.length, added_name: '見本', maker: null,
+    _pages: pages.map((p, i) => ({ url: demoPage(i === 0 ? title : p[0], i + 1, p.slice(1)), text: p.join(' ') })) };
+}
+const DEMO = {
+  groups: [{ id: 'g1', name: '病棟の資料（見本）' }, { id: 'g2', name: '自分用（見本）' }],
+  books: {
+    g1: [
+      demoBook('b1', '感染対策マニュアル', 'マニュアル', [
+        ['感染対策マニュアル', '1. 手指衛生', '2. 個人防護具', '3. 環境整備'],
+        ['1. 手指衛生', '患者に触れる前と後に、手指消毒を行う', '目に見える汚れは、石けんと流水で洗う'],
+        ['2. 個人防護具', '手袋・ガウン・マスクの順につける', 'はずすときは、手袋から先にはずす'],
+      ]),
+      demoBook('b2', '新人オリエンテーション資料', 'マニュアル', [
+        ['新人オリエンテーション資料', '1日目の流れ', '持ち物', '連絡先'],
+        ['1日目の流れ', '8:30 集合（2階 会議室）', '9:00 病棟の案内', '13:00 電子カルテの練習'],
+      ]),
+      demoBook('b3', '12月の勤務表', 'お知らせ', [['12月の勤務表', '日勤・夜勤の予定', '変更があるときは師長へ']]),
+      demoBook('b4', '会議資料 12月定例会', '会議', [
+        ['会議資料 12月定例会', '1. 先月の報告', '2. 感染対策の見直し', '3. 年末年始の体制'],
+        ['2. 感染対策の見直し', '手指衛生の実施率：82%', '目標：90%以上', '詳しくは感染対策マニュアル'],
+      ]),
+    ],
+    g2: [demoBook('b5', '資格の勉強ノート', '本棚', [['資格の勉強ノート', '覚えること'], ['第1章', '大事なところに印をつける']])],
+  },
+  posts: {
+    g1: [
+      { id: 'p1', author_name: '師長', body: '12月の勤務表を本棚に入れました。確認をお願いします。', pinned: true, created_at: new Date().toISOString() },
+      { id: 'p2', author_name: '中島', body: '定例会は15日 14時からです。資料は「会議」の棚にあります。', pinned: false, created_at: new Date(Date.now() - 864e5).toISOString() },
+    ],
+    g2: [],
+  },
+};
+
+// ===== データの取り方（本物／見本） =====
+let sb = null, demo = false, me = null;
+const api = {
+  async groups() {
+    if (demo) return DEMO.groups;
+    const r = await sb.from('members').select('group_id, groups(id, name)').eq('user_id', me);
+    if (r.error) throw r.error;
+    return r.data.map((x) => x.groups).filter(Boolean);
+  },
+  async books(g) {
+    if (demo) return DEMO.books[g] ?? [];
+    const r = await sb.from('group_books').select('*').eq('group_id', g).order('created_at');
+    if (r.error) throw r.error;
+    return r.data;
+  },
+  // 本の中身：ページの画像のアドレスと、ページの文字
+  async pages(b) {
+    if (demo) return b._pages;
+    if (b._pages) return b._pages;
+    const base = `${b.group_id}/${b.id}`;
+    const ix = await sb.storage.from(BUCKET).createSignedUrl(`${base}/index.json`, 3600);
+    if (ix.error) throw ix.error;
+    const index = await (await fetch(ix.data.signedUrl)).json();
+    const us = await sb.storage.from(BUCKET).createSignedUrls(index.pages.map((p) => `${base}/${p.file}`), 3600);
+    if (us.error) throw us.error;
+    b._pages = index.pages.map((p, i) => ({ url: us.data[i]?.signedUrl, text: p.text || '' }));
+    return b._pages;
+  },
+  async posts(g) {
+    if (demo) return DEMO.posts[g] ?? [];
+    const r = await sb.from('board_posts').select('*').eq('group_id', g).order('pinned', { ascending: false }).order('created_at', { ascending: false });
+    if (r.error) throw r.error;
+    const now = Date.now();
+    const list = r.data.filter((p) => (!p.expires_at || Date.parse(p.expires_at) > now) && (!p.starts_at || Date.parse(p.starts_at) <= now));
+    for (const p of list) if (p.file_path) p._url = (await sb.storage.from(BUCKET).createSignedUrl(p.file_path, 3600)).data?.signedUrl;
+    return list;
+  },
+  async addPost(g, body) {
+    if (demo) { DEMO.posts[g].unshift({ id: 'x' + Date.now(), author_name: 'あなた', body, pinned: false, created_at: new Date().toISOString() }); return; }
+    const mine = await sb.from('members').select('name').eq('group_id', g).eq('user_id', me).single();
+    const r = await sb.from('board_posts').insert({ group_id: g, body, author_name: mine.data?.name ?? 'パソコン' });
+    if (r.error) throw r.error;
+  },
+};
+
+// ===== 画面 =====
+const show = (id) => ['link', 'app'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
+let groups = [], cur = null, books = [], tab = 'shelf';
+
+async function openApp() {
+  show('app');
+  $('banner').innerHTML = demo ? '<div class="banner">見本の本棚です。スマホとつなぐと、グループの本が出ます。</div>' : '';
+  $('who').textContent = demo ? '見本モード' : 'スマホとつながっています';
+  groups = await api.groups();
+  if (!groups.length) { $('content').innerHTML = '<div class="empty">まだグループがありません。<br>スマホのMy図書館で、グループを作るか参加してください。</div>'; return; }
+  $('groups').innerHTML = groups.map((g) => `<button class="gbtn" data-g="${esc(g.id)}">${esc(g.name)}</button>`).join('');
+  $('groups').onclick = (e) => { const b = e.target.closest('[data-g]'); if (b) pick(b.dataset.g); };
+  pick(groups[0].id);
+}
+
+async function pick(gid) {
+  cur = groups.find((g) => g.id === gid);
+  document.querySelectorAll('.gbtn').forEach((b) => b.classList.toggle('on', b.dataset.g === gid));
+  $('gname').textContent = cur.name;
+  $('q').value = '';
+  books = await api.books(gid);
+  render();
+}
+
+function setTab(t) { tab = t; $('tShelf').classList.toggle('on', t === 'shelf'); $('tBoard').classList.toggle('on', t === 'board'); render(); }
+$('tShelf').onclick = () => setTab('shelf');
+$('tBoard').onclick = () => setTab('board');
+
+function render() { (tab === 'shelf' ? renderShelf : renderBoard)(); }
+
+function cover(b) {
+  const p = b._pages?.[0]?.url;
+  return p ? `<img src="${esc(p)}" alt="">` : esc(b.title);
+}
+function renderShelf() {
+  if (!books.length) { $('content').innerHTML = '<div class="empty">このグループには、まだ本がありません。<br>スマホのMy図書館から「グループに入れる」で増やせます。</div>'; return; }
+  const shelves = [...new Set(books.map((b) => b.shelf || '本棚'))];
+  $('content').innerHTML = shelves.map((s) => `<div class="shelf"><h3>${esc(s)}</h3><div class="books">${books
+    .filter((b) => (b.shelf || '本棚') === s)
+    .map((b) => `<button class="book" data-b="${esc(b.id)}"><div class="cv">${cover(b)}</div><div class="meta"><div class="t">${esc(b.title)}</div><div class="s">${b.page_count}ページ${b.added_name ? '・' + esc(b.added_name) : ''}</div></div></button>`)
+    .join('')}</div></div>`).join('');
+}
+$('content').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-b]');
+  if (b) openBook(books.find((x) => x.id === b.dataset.b), Number(b.dataset.p || 0), b.dataset.q || '');
+});
+
+// 本の中の文字で探す（全部の本）
+let qTimer = 0;
+$('q').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(searchAll, 300); };
+async function searchAll() {
+  const q = $('q').value.trim();
+  if (!q) { tab = 'shelf'; setTab('shelf'); return; }
+  $('content').innerHTML = '<div class="empty">探しています…</div>';
+  const hits = [];
+  for (const b of books) {
+    try {
+      (await api.pages(b)).forEach((pg, i) => { if (pg.text.includes(q)) hits.push({ b, p: i, text: pg.text }); });
+    } catch { /* 読めない本はとばす */ }
+  }
+  for (const b of books) if (b.title.includes(q) && !hits.some((h) => h.b === b && h.p === 0)) hits.unshift({ b, p: 0, text: b.title });
+  if ($('q').value.trim() !== q) return;
+  $('content').innerHTML = hits.length
+    ? `<div class="muted" style="margin-bottom:10px">「${esc(q)}」が ${hits.length} か所 見つかりました</div>` + hits.map((h) => `<button class="hit" data-b="${esc(h.b.id)}" data-p="${h.p}" data-q="${esc(q)}"><b>${esc(h.b.title)}</b>　${h.p + 1}ページ<br>${snip(h.text, q)}</button>`).join('')
+    : `<div class="empty">「${esc(q)}」は見つかりませんでした</div>`;
+}
+function snip(t, q) {
+  const i = t.indexOf(q), s = Math.max(0, i - 30);
+  return (s ? '…' : '') + esc(t.slice(s, i)) + '<mark>' + esc(q) + '</mark>' + esc(t.slice(i + q.length, i + q.length + 40)) + '…';
+}
+
+async function renderBoard() {
+  const posts = await api.posts(cur.id);
+  $('content').innerHTML = `<div class="compose"><textarea id="pb" placeholder="みんなへのお知らせを書く"></textarea><button class="btn" id="pSend">はる</button></div>` +
+    (posts.length ? posts.map((p) => `<div class="post ${p.pinned ? 'pin' : ''}"><div class="h">${p.pinned ? '📌 ' : ''}${esc(p.author_name)}・${new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div><div class="b">${esc(p.body)}</div>${p._url && p.file_kind === 'image' ? `<img src="${esc(p._url)}">` : ''}${p._url && p.file_kind === 'pdf' ? `<a href="${esc(p._url)}" target="_blank">📄 ${esc(p.file_name || 'PDF')}</a>` : ''}</div>`).join('') : '<div class="empty">まだ何もはられていません</div>');
+  $('pSend').onclick = async () => {
+    const v = $('pb').value.trim();
+    if (!v) return;
+    try { await api.addPost(cur.id, v); renderBoard(); } catch (e) { toast('はれませんでした：' + (e.message || e)); }
+  };
+}
+
+// ===== 本を読む =====
+let rb = null, rp = [], ri = 0;
+async function openBook(b, page = 0, q = '') {
+  $('reader').classList.remove('hidden');
+  $('rTitle').textContent = b.title;
+  $('pimg').removeAttribute('src');
+  $('thumbs').innerHTML = '';
+  rb = b;
+  try { rp = await api.pages(b); } catch (e) { toast('本を読み込めませんでした'); closeBook(); return; }
+  $('thumbs').innerHTML = rp.map((p, i) => `<button data-i="${i}"><img loading="lazy" src="${esc(p.url)}" alt="">${i + 1}</button>`).join('');
+  $('rq').value = q;
+  bookSearch();
+  go(page);
+}
+function go(i) {
+  if (!rp.length) return;
+  ri = Math.max(0, Math.min(rp.length - 1, i));
+  $('pimg').src = rp[ri].url;
+  $('rNo').textContent = `${ri + 1} / ${rp.length}`;
+  document.querySelectorAll('#thumbs button').forEach((b, k) => b.classList.toggle('on', k === ri));
+  document.querySelector('#thumbs button.on')?.scrollIntoView({ block: 'nearest' });
+  $('page').scrollTop = 0;
+}
+function closeBook() { $('reader').classList.add('hidden'); if (document.fullscreenElement) document.exitFullscreen(); }
+$('thumbs').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) go(Number(b.dataset.i)); };
+$('prev').onclick = () => go(ri - 1);
+$('next').onclick = () => go(ri + 1);
+$('rClose').onclick = closeBook;
+$('rZoom').onclick = () => { $('page').classList.toggle('zoom'); $('rZoom').textContent = $('page').classList.contains('zoom') ? '元の大きさ' : '拡大'; };
+$('rFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+$('rq').oninput = bookSearch;
+function bookSearch() {
+  const q = $('rq').value.trim();
+  const hits = q ? rp.map((p, i) => ({ i, t: p.text })).filter((h) => h.t.includes(q)) : [];
+  $('rhits').classList.toggle('hidden', !q);
+  $('rhits').innerHTML = q ? (hits.length ? hits.map((h) => `<button data-i="${h.i}">${h.i + 1}ページ<br>${snip(h.t, q)}</button>`).join('') : '見つかりませんでした') : '';
+}
+$('rhits').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) go(Number(b.dataset.i)); };
+document.addEventListener('keydown', (e) => {
+  if ($('reader').classList.contains('hidden') || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { go(ri + 1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { go(ri - 1); e.preventDefault(); }
+  if (e.key === 'Home') go(0);
+  if (e.key === 'End') go(rp.length - 1);
+  if (e.key === 'Escape' && !document.fullscreenElement) closeBook();
+});
+
+// ===== つなぐ =====
+async function startLink() {
+  show('link');
+  try {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+    let s = (await sb.auth.getSession()).data.session;
+    if (!s) s = (await sb.auth.signInAnonymously()).data.session;
+    if (!s) throw new Error('ログインできませんでした');
+    me = s.user.id;
+    // もうつながっていれば、そのまま本棚へ
+    const g = await sb.from('members').select('group_id').eq('user_id', me).limit(1);
+    if (g.data?.length) return openApp();
+    await newCode();
+  } catch (e) {
+    $('qr').innerHTML = '<span class="muted">つなげませんでした</span>';
+    $('linkmsg').textContent = 'インターネットを確かめて、ページを読み込み直してください。見本の本棚は見られます。';
+  }
+}
+let poll = 0, expire = 0;
+async function newCode() {
+  const r = await sb.rpc('start_pc_link');
+  if (r.error) throw r.error;
+  const code = r.data;
+  $('code').textContent = code.slice(0, 3) + ' ' + code.slice(3);
+  const QR = (await import('https://esm.sh/qrcode@1.5.3')).default;
+  const c = document.createElement('canvas');
+  await QR.toCanvas(c, `mytoshokan://pc-link?c=${code}`, { width: 220, margin: 1 });
+  $('qr').replaceChildren(c);
+  $('linkmsg').textContent = 'コードは10分使えます';
+  clearInterval(poll); clearTimeout(expire);
+  poll = setInterval(async () => {
+    const d = await sb.rpc('pc_link_done', { p_code: code });
+    if (d.data === true) { clearInterval(poll); clearTimeout(expire); toast('つながりました'); openApp(); }
+  }, 3000);
+  expire = setTimeout(() => { clearInterval(poll); newCode().catch(() => {}); }, 9.5 * 60 * 1000); // 切れる前に新しいコードへ
+}
+$('demoBtn').onclick = () => { demo = true; clearInterval(poll); clearTimeout(expire); openApp(); };
+
+// ?demo を付けて開くと、はじめから見本
+if (new URLSearchParams(location.search).has('demo') ) { demo = true; openApp(); } else startLink();
+</script>
+</body>
+</html>
