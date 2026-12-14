@@ -283,6 +283,18 @@ function renderShelf() {
     .filter((b) => (b.shelf || '本棚') === s)
     .map((b) => `<button class="book" data-b="${esc(b.id)}"><div class="cv">${cover(b)}</div><div class="meta"><div class="t">${esc(b.title)}</div><div class="s">${b.page_count}ページ${b.added_name ? '・' + esc(b.added_name) : ''}</div></div></button>`)
     .join('')}</div></div>`).join('');
+  loadCovers();
+}
+// 表紙（1ページ目）を、うしろで順番に読み込む（多すぎるときは最初の40冊まで）
+let coverRun = 0;
+async function loadCovers() {
+  const run = ++coverRun;
+  for (const b of books.filter((x) => !x._pages).slice(0, 40)) {
+    if (run !== coverRun || tab !== 'shelf') return; // グループやタブが変わったらやめる
+    try { await api.pages(b); } catch { continue; }
+    const el = document.querySelector(`[data-b="${CSS.escape(b.id)}"] .cv`);
+    if (el) el.innerHTML = cover(b);
+  }
 }
 $('content').addEventListener('click', (e) => {
   const b = e.target.closest('[data-b]');
